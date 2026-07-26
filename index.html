@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>狼與羊：草原潛行者 (Wolf & Sheep Stealth Game)</title>
+    <meta name="description" content="一款精美的 HTML5 狼與羊 潛行遊戲。避開野狼視線與聲音，解救小羊並成功逃脫！">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0d131a;
+            --primary: #4ade80;
+            --primary-glow: rgba(74, 222, 128, 0.4);
+            --danger: #ef4444;
+            --danger-glow: rgba(239, 68, 68, 0.4);
+            --warning: #f59e0b;
+            --warning-glow: rgba(245, 158, 11, 0.4);
+            --accent: #38bdf8;
+            --glass-bg: rgba(15, 23, 42, 0.75);
+            --glass-border: rgba(255, 255, 255, 0.12);
+            --text-main: #f8fafc;
+            --text-sub: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Outfit', 'Noto Sans TC', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            max-width: 1280px;
+            max-height: 720px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), 0 0 30px rgba(56, 189, 248, 0.15);
+            border-radius: 16px;
+            overflow: hidden;
+            background: #111827;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background-color: #1a2e1a;
+        }
+
+        /* UI Overlays */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(13, 19, 26, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            z-index: 20;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .modal-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 32px 40px;
+            width: 90%;
+            max-width: 520px;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.85); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #4ade80, #38bdf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+            letter-spacing: -0.5px;
+        }
+
+        p.subtitle {
+            color: var(--text-sub);
+            font-size: 0.95rem;
+            margin-bottom: 24px;
+        }
+
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #22c55e, #16a34a);
+            color: #ffffff;
+            border: none;
+            padding: 14px 28px;
+            border-radius: 12px;
+            font-size: 1.05rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 14px rgba(34, 197, 94, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(34, 197, 94, 0.5);
+            filter: brightness(1.1);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid var(--glass-border);
+            color: var(--text-main);
+            box-shadow: none;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.15);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        /* HUD Overlay */
+        #hud {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            right: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .hud-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            backdrop-filter: blur(8px);
+            border-radius: 12px;
+            padding: 8px 16px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            pointer-events: auto;
+        }
+
+        .hud-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+
+        .hud-icon {
+            font-size: 1.2rem;
+        }
+
+        .bar-container {
+            width: 100px;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            width: 100%;
+            background: var(--accent);
+            border-radius: 4px;
+            transition: width 0.1s linear;
+        }
+
+        /* Control Instructions & Touch Overlay */
+        .controls-hint {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            backdrop-filter: blur(8px);
+            border-radius: 12px;
+            padding: 10px 16px;
+            font-size: 0.82rem;
+            color: var(--text-sub);
+            z-index: 10;
+            display: flex;
+            gap: 16px;
+        }
+
+        .key-badge {
+            background: rgba(255, 255, 255, 0.15);
+            color: #fff;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-weight: bold;
+        }
+
+        /* Level Selection Grid */
+        .level-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 12px;
+            margin: 20px 0;
+        }
+
+        .level-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 16px 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .level-card:hover:not(.locked) {
+            background: rgba(56, 189, 248, 0.2);
+            border-color: var(--accent);
+            transform: translateY(-3px);
+        }
+
+        .level-card.locked {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .level-card.active {
+            border-color: var(--primary);
+            background: rgba(74, 222, 128, 0.2);
+        }
+
+        .stars {
+            color: #facc15;
+            font-size: 0.8rem;
+        }
+
+        /* Stealth Indicator */
+        #stealth-indicator {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            transition: all 0.3s ease;
+        }
+
+        .status-hidden {
+            background: rgba(34, 197, 94, 0.2);
+            color: #4ade80;
+            border: 1px solid rgba(74, 222, 128, 0.4);
+        }
+
+        .status-exposed {
+            background: rgba(245, 158, 11, 0.2);
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.4);
+        }
+
+        .status-hunted {
+            background: rgba(239, 68, 68, 0.25);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.5);
+            animation: pulseAlert 0.8s infinite alternate;
+        }
+
+        @keyframes pulseAlert {
+            from { box-shadow: 0 0 4px rgba(239, 68, 68, 0.4); }
+            to { box-shadow: 0 0 16px rgba(239, 68, 68, 0.9); }
+        }
+
+        /* Mobile Virtual Touch Controls */
+        #mobile-controls {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 15;
+            display: none;
+        }
+
+        @media (max-width: 900px), (pointer: coarse) {
+            #mobile-controls {
+                display: block;
+            }
+            .controls-hint {
+                display: none;
+            }
+        }
+
+        .touch-btn {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            color: white;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: auto;
+            backdrop-filter: blur(4px);
+            touch-action: manipulation;
+        }
+
+        #btn-decoy { right: 20px; bottom: 90px; background: rgba(56, 189, 248, 0.3); }
+        #btn-sprint { right: 90px; bottom: 20px; background: rgba(245, 158, 11, 0.3); }
+        #btn-crouch { right: 20px; bottom: 20px; background: rgba(74, 222, 128, 0.3); }
+        #joystick-zone {
+            position: absolute;
+            left: 20px;
+            bottom: 20px;
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            pointer-events: auto;
+        }
+
+        #joystick-knob {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: var(--accent);
+            top: 35px;
+            left: 35px;
+            box-shadow: 0 0 10px var(--accent);
+            transition: transform 0.05s ease-out;
+        }
+
+        /* Sound toggle button */
+        .icon-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-main);
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 8px;
+            transition: background 0.2s;
+        }
+
+        .icon-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- HUD -->
+        <div id="hud">
+            <div class="hud-card">
+                <div id="stealth-indicator" class="status-hidden">
+                    <span id="status-icon">🌿</span>
+                    <span id="status-text">隱蔽中</span>
+                </div>
+                <div class="hud-item">
+                    <span class="hud-icon">⚡</span>
+                    <div class="bar-container">
+                        <div id="stamina-bar" class="bar-fill"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="hud-card">
+                <div class="hud-item">
+                    <span class="hud-icon">🐑</span>
+                    <span id="lamb-count">0 / 3</span>
+                </div>
+                <div class="hud-item">
+                    <span class="hud-icon">🔑</span>
+                    <span id="key-count">0 / 1</span>
+                </div>
+                <div class="hud-item">
+                    <span class="hud-icon">🍖</span>
+                    <span id="decoy-count">2</span>
+                </div>
+                <button id="audio-toggle" class="icon-btn" title="切換音效">🔊</button>
+                <button id="pause-btn" class="icon-btn" title="暫停">⏸️</button>
+            </div>
+        </div>
+
+        <!-- Controls Hint -->
+        <div class="controls-hint">
+            <div><span class="key-badge">WASD</span> / <span class="key-badge">↑↓←→</span> 移動</div>
+            <div><span class="key-badge">Shift</span> 潛行(無聲)</div>
+            <div><span class="key-badge">Space</span> 衝刺(快/有聲)</div>
+            <div><span class="key-badge">Q</span> 丟誘餌(吸引野狼)</div>
+        </div>
+
+        <!-- Mobile Touch Controls Overlay -->
+        <div id="mobile-controls">
+            <div id="joystick-zone">
+                <div id="joystick-knob"></div>
+            </div>
+            <div id="btn-decoy" class="touch-btn">🍖</div>
+            <div id="btn-sprint" class="touch-btn">⚡</div>
+            <div id="btn-crouch" class="touch-btn">🐾</div>
+        </div>
+
+        <!-- Main Menu Overlay -->
+        <div id="menu-overlay" class="overlay">
+            <div class="modal-card">
+                <h1>狼與羊：草原潛行者</h1>
+                <p class="subtitle">Wolf & Sheep Stealth Game</p>
+                
+                <p style="color: var(--text-sub); font-size: 0.9rem; margin-bottom: 16px; text-align: left; line-height: 1.5;">
+                    🎯 <strong>遊戲目標：</strong> 避開巡邏野狼的紅外線視線與腳步聲，解救被困的小羊，尋找鑰匙打開大門順利逃脫！
+                </p>
+
+                <div class="level-grid" id="level-select-grid">
+                    <!-- Dynamic Level Buttons injected via JS -->
+                </div>
+
+                <div class="btn-group">
+                    <button id="start-btn" class="btn">🚀 開始遊戲 (第 1 關)</button>
+                    <button id="how-to-btn" class="btn btn-secondary">📖 遊戲玩法說明</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pause Overlay -->
+        <div id="pause-overlay" class="overlay hidden">
+            <div class="modal-card">
+                <h1>遊戲暫停</h1>
+                <p class="subtitle">深呼吸，觀察野狼巡邏路線！</p>
+                <div class="btn-group">
+                    <button id="resume-btn" class="btn">▶️ 繼續遊戲</button>
+                    <button id="restart-btn" class="btn btn-secondary">🔄 重新本關</button>
+                    <button id="menu-return-btn" class="btn btn-secondary">🏠 返回主選單</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- How To Play Overlay -->
+        <div id="howto-overlay" class="overlay hidden">
+            <div class="modal-card" style="max-width: 600px; text-align: left;">
+                <h1 style="text-align: center;">遊戲機制說明</h1>
+                <div style="color: var(--text-sub); font-size: 0.9rem; display: flex; flex-direction: column; gap: 12px; margin: 16px 0; max-height: 360px; overflow-y: auto; padding-right: 8px;">
+                    <div>👀 <strong>野狼視線 (FOV)：</strong> 野狼前方有錐形視線。綠色為平靜巡邏，黃色為懷疑調查，紅色為發現並追捕！</div>
+                    <div>🔊 <strong>聲音波紋：</strong> 快速衝刺會產生巨大聲音擴散圈。若野狼在聲音範圍內，會轉向前往調查聲音來源！</div>
+                    <div>🌿 <strong>草叢隱蔽：</strong> 進入草叢後，只要不發出巨大聲音，野狼視線穿過草叢時無法發現你。</div>
+                    <div>🍖 <strong>誘餌投擲：</strong> 按下 Q 鍵可以在前方投擲骨頭/肉塊，吸引附近的野狼過去查看，為你爭取時間。</div>
+                    <div>🐑 <strong>救援小羊：</strong> 靠近籠子解救小羊，小羊會跟在你的身後。帶著所有小羊到達終點大門即獲勝！</div>
+                </div>
+                <button id="howto-back-btn" class="btn" style="width: 100%;">返回</button>
+            </div>
+        </div>
+
+        <!-- Victory Overlay -->
+        <div id="victory-overlay" class="overlay hidden">
+            <div class="modal-card">
+                <h1 style="background: linear-gradient(135deg, #facc15, #4ade80); -webkit-background-clip: text;">🎉 關卡完成！</h1>
+                <p class="subtitle" id="victory-subtitle">你順利解救了所有小羊並逃脫！</p>
+                <div id="star-rating" style="font-size: 2.5rem; margin: 12px 0;">⭐⭐⭐</div>
+                <div style="margin-bottom: 20px; font-size: 0.95rem; color: var(--text-sub);">
+                    通關時間: <span id="victory-time" style="color: #fff; font-weight: bold;">00:45</span> | 拯救小羊: <span id="victory-lambs" style="color: #fff; font-weight: bold;">3/3</span>
+                </div>
+                <div class="btn-group">
+                    <button id="next-level-btn" class="btn">⏩ 下一關卡</button>
+                    <button id="retry-victory-btn" class="btn btn-secondary">🔄 再玩一次</button>
+                    <button id="menu-victory-btn" class="btn btn-secondary">🏠 主選單</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Over Overlay -->
+        <div id="gameover-overlay" class="overlay hidden">
+            <div class="modal-card">
+                <h1 style="background: linear-gradient(135deg, #ef4444, #f97316); -webkit-background-clip: text;">💥 你被野狼抓住了！</h1>
+                <p class="subtitle">小心野狼的視野與追捕聲響！</p>
+                <div class="btn-group">
+                    <button id="retry-gameover-btn" class="btn">🔄 重新挑戰</button>
+                    <button id="menu-gameover-btn" class="btn btn-secondary">🏠 主選單</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Main Game Script -->
+    <script>
+        /* --- AUDIO SYNTHESIZER (Web Audio API) --- */
+        class AudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+
+            playTone(freq, type, duration, vol = 0.1) {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {}
+            }
+
+            playBaa() {
+                // Sheep Baa SFX
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.linearRampToValueAtTime(440, now + 0.15);
+                osc.frequency.linearRampToValueAtTime(350, now + 0.35);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.4);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(now + 0.4);
+            }
+
+            playGrowl() {
+                // Wolf Growl SFX
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(110, now);
+                osc.frequency.linearRampToValueAtTime(80, now + 0.4);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.45);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(now + 0.45);
+            }
+
+            playDecoyThrow() {
+                this.playTone(600, 'sine', 0.15, 0.08);
+            }
+
+            playVictory() {
+                if (this.muted || !this.ctx) return;
+                const notes = [440, 554, 659, 880];
+                notes.forEach((n, idx) => {
+                    setTimeout(() => this.playTone(n, 'triangle', 0.3, 0.15), idx * 120);
+                });
+            }
+
+            playCaught() {
+                this.playTone(150, 'sawtooth', 0.5, 0.3);
+            }
+        }
+
+        const audio = new AudioEngine();
+
+        /* --- GAME ENGINE & STATE --- */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            canvas.width = 1280;
+            canvas.height = 720;
+        }
+        resizeCanvas();
+
+        // Game State Variables
+        let currentLevelIndex = 0;
+        let gameState = 'MENU'; // MENU, PLAYING, PAUSED, VICTORY, GAMEOVER
+        let levelTime = 0;
+        let levelTimerInterval = null;
+
+        // Player State
+        const player = {
+            x: 100,
+            y: 360,
+            radius: 16,
+            speed: 3.2,
+            sneakSpeed: 1.5,
+            sprintSpeed: 5.2,
+            angle: 0,
+            stamina: 100,
+            maxStamina: 100,
+            isSneaking: false,
+            isSprinting: false,
+            inBush: false,
+            rescuedLambs: [],
+            decoysLeft: 2,
+            hasKey: false
+        };
+
+        // Input Keys
+        const keys = {
+            w: false, a: false, s: false, d: false,
+            ArrowUp: false, ArrowLeft: false, ArrowDown: false, ArrowRight: false,
+            Shift: false, ' ': false
+        };
+
+        // Dynamic Game Entities
+        let wolves = [];
+        let lambs = [];
+        let bushes = [];
+        let obstacles = []; // Fences, rocks
+        let decoys = []; // Thrown food/rocks
+        let noiseRings = [];
+        let keyItem = null;
+        let exitGate = null;
+
+        /* --- LEVEL DEFINITIONS --- */
+        const LEVELS = [
+            {
+                name: "Level 1: 初出茅廬 (Meadow Border)",
+                playerStart: { x: 80, y: 360 },
+                exit: { x: 1200, y: 360, width: 40, height: 100 },
+                key: { x: 640, y: 160 },
+                lambs: [{ x: 640, y: 560 }, { x: 950, y: 200 }],
+                bushes: [
+                    { x: 300, y: 200, radius: 45 }, { x: 300, y: 520, radius: 45 },
+                    { x: 640, y: 360, radius: 55 }, { x: 950, y: 520, radius: 45 }
+                ],
+                obstacles: [
+                    { x: 450, y: 240, w: 20, h: 240 }
+                ],
+                wolves: [
+                    { x: 550, y: 180, path: [{x:550, y:180}, {x:550, y:540}], fovDist: 180, fovAngle: Math.PI / 3, speed: 1.8 },
+                    { x: 850, y: 540, path: [{x:850, y:540}, {x:850, y:180}], fovDist: 180, fovAngle: Math.PI / 3, speed: 1.8 }
+                ]
+            },
+            {
+                name: "Level 2: 草堆巡警 (Hay Bales Maze)",
+                playerStart: { x: 80, y: 100 },
+                exit: { x: 1200, y: 600, width: 50, height: 100 },
+                key: { x: 1100, y: 120 },
+                lambs: [{ x: 350, y: 600 }, { x: 750, y: 120 }, { x: 900, y: 550 }],
+                bushes: [
+                    { x: 200, y: 250, radius: 50 }, { x: 500, y: 150, radius: 50 },
+                    { x: 500, y: 550, radius: 50 }, { x: 800, y: 350, radius: 55 }
+                ],
+                obstacles: [
+                    { x: 250, y: 350, w: 120, h: 80 },
+                    { x: 650, y: 200, w: 100, h: 280 }
+                ],
+                wolves: [
+                    { x: 350, y: 150, path: [{x:350, y:150}, {x:350, y:550}, {x:150, y:550}], fovDist: 200, fovAngle: Math.PI / 3, speed: 2.0 },
+                    { x: 800, y: 550, path: [{x:800, y:550}, {x:800, y:150}, {x:1050, y:150}], fovDist: 210, fovAngle: Math.PI / 2.8, speed: 2.2 }
+                ]
+            },
+            {
+                name: "Level 3: 深夜農莊 (Midnight Farm)",
+                playerStart: { x: 80, y: 360 },
+                exit: { x: 1200, y: 360, width: 50, height: 100 },
+                key: { x: 640, y: 620 },
+                lambs: [{ x: 300, y: 150 }, { x: 640, y: 100 }, { x: 980, y: 600 }],
+                bushes: [
+                    { x: 200, y: 360, radius: 50 }, { x: 450, y: 200, radius: 50 },
+                    { x: 450, y: 520, radius: 50 }, { x: 800, y: 200, radius: 50 },
+                    { x: 800, y: 520, radius: 50 }
+                ],
+                obstacles: [
+                    { x: 350, y: 100, w: 20, h: 220 },
+                    { x: 350, y: 400, w: 20, h: 220 },
+                    { x: 900, y: 150, w: 20, h: 420 }
+                ],
+                wolves: [
+                    { x: 250, y: 200, path: [{x:250, y:200}, {x:250, y:520}], fovDist: 210, fovAngle: Math.PI / 2.8, speed: 2.2 },
+                    { x: 640, y: 360, path: [{x:640, y:150}, {x:640, y:570}], fovDist: 220, fovAngle: Math.PI / 2.6, speed: 2.4 },
+                    { x: 1050, y: 200, path: [{x:1050, y:200}, {x:1050, y:520}], fovDist: 210, fovAngle: Math.PI / 2.8, speed: 2.3 }
+                ]
+            },
+            {
+                name: "Level 4: 重石嚴防 (Guarded Fortress)",
+                playerStart: { x: 80, y: 620 },
+                exit: { x: 1200, y: 100, width: 50, height: 100 },
+                key: { x: 100, y: 100 },
+                lambs: [{ x: 500, y: 620 }, { x: 640, y: 360 }, { x: 1100, y: 600 }],
+                bushes: [
+                    { x: 250, y: 620, radius: 50 }, { x: 400, y: 360, radius: 50 },
+                    { x: 750, y: 360, radius: 55 }, { x: 950, y: 150, radius: 50 }
+                ],
+                obstacles: [
+                    { x: 200, y: 200, w: 300, h: 30 },
+                    { x: 600, y: 480, w: 350, h: 30 },
+                    { x: 500, y: 0, w: 30, h: 280 }
+                ],
+                wolves: [
+                    { x: 300, y: 120, path: [{x:300, y:120}, {x:750, y:120}], fovDist: 220, fovAngle: Math.PI / 2.5, speed: 2.5 },
+                    { x: 300, y: 400, path: [{x:300, y:400}, {x:300, y:650}], fovDist: 200, fovAngle: Math.PI / 2.8, speed: 2.2 },
+                    { x: 800, y: 600, path: [{x:800, y:600}, {x:1150, y:600}], fovDist: 220, fovAngle: Math.PI / 2.6, speed: 2.4 }
+                ]
+            },
+            {
+                name: "Level 5: 狼王巢穴 (The Alpha Den)",
+                playerStart: { x: 80, y: 360 },
+                exit: { x: 1220, y: 310, width: 50, height: 100 },
+                key: { x: 640, y: 360 },
+                lambs: [{ x: 200, y: 120 }, { x: 200, y: 600 }, { x: 1050, y: 120 }, { x: 1050, y: 600 }],
+                bushes: [
+                    { x: 350, y: 180, radius: 50 }, { x: 350, y: 540, radius: 50 },
+                    { x: 900, y: 180, radius: 50 }, { x: 900, y: 540, radius: 50 }
+                ],
+                obstacles: [
+                    { x: 480, y: 220, w: 320, h: 20 },
+                    { x: 480, y: 480, w: 320, h: 20 },
+                    { x: 480, y: 240, w: 20, h: 240 },
+                    { x: 780, y: 240, w: 20, h: 240 }
+                ],
+                wolves: [
+                    { x: 640, y: 260, path: [{x:640, y:260}, {x:740, y:360}, {x:640, y:440}, {x:540, y:360}], fovDist: 240, fovAngle: Math.PI / 2.2, speed: 2.8 },
+                    { x: 200, y: 360, path: [{x:200, y:200}, {x:200, y:520}], fovDist: 210, fovAngle: Math.PI / 2.8, speed: 2.3 },
+                    { x: 1050, y: 360, path: [{x:1050, y:520}, {x:1050, y:200}], fovDist: 210, fovAngle: Math.PI / 2.8, speed: 2.3 }
+                ]
+            }
+        ];
+
+        /* --- INITIALIZATION & LEVEL SETUP --- */
+        function initLevel(index) {
+            currentLevelIndex = index;
+            const lvl = LEVELS[index];
+
+            player.x = lvl.playerStart.x;
+            player.y = lvl.playerStart.y;
+            player.stamina = player.maxStamina;
+            player.rescuedLambs = [];
+            player.decoysLeft = 2;
+            player.hasKey = false;
+            player.isSneaking = false;
+            player.isSprinting = false;
+
+            bushes = lvl.bushes.map(b => ({ ...b }));
+            obstacles = lvl.obstacles.map(o => ({ ...o }));
+            exitGate = { ...lvl.exit };
+            keyItem = { ...lvl.key, collected: false };
+            decoys = [];
+            noiseRings = [];
+
+            lambs = lvl.lambs.map((l, i) => ({
+                id: i,
+                x: l.x,
+                y: l.y,
+                radius: 12,
+                rescued: false
+            }));
+
+            wolves = lvl.wolves.map((w, i) => ({
+                id: i,
+                x: w.x,
+                y: w.y,
+                path: w.path.map(p => ({ ...p })),
+                targetPathIndex: 0,
+                fovDist: w.fovDist,
+                fovAngle: w.fovAngle,
+                angle: 0,
+                speed: w.speed,
+                state: 'PATROL', // PATROL, INVESTIGATE, CHASE
+                stateTimer: 0,
+                investigateTarget: null,
+                alertLevel: 0 // 0 (calm) to 100 (chase)
+            }));
+
+            levelTime = 0;
+            updateHUD();
+        }
+
+        /* --- INPUT HANDLERS --- */
+        window.addEventListener('keydown', (e) => {
+            if (keys.hasOwnProperty(e.key)) keys[e.key] = true;
+            if (e.key === 'Shift') player.isSneaking = true;
+            if (e.key === ' ') player.isSprinting = true;
+            if (e.key.toLowerCase() === 'q') throwDecoy();
+            if (e.key === 'Escape' || e.key.toLowerCase() === 'p') togglePause();
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (keys.hasOwnProperty(e.key)) keys[e.key] = false;
+            if (e.key === 'Shift') player.isSneaking = false;
+            if (e.key === ' ') player.isSprinting = false;
+        });
+
+        // Touch Control Listeners
+        const joystickZone = document.getElementById('joystick-zone');
+        const joystickKnob = document.getElementById('joystick-knob');
+        let joystickActive = false;
+        let joystickVector = { x: 0, y: 0 };
+
+        joystickZone.addEventListener('touchstart', (e) => {
+            joystickActive = true;
+            updateJoystick(e.touches[0]);
+        });
+        joystickZone.addEventListener('touchmove', (e) => {
+            if (joystickActive) updateJoystick(e.touches[0]);
+        });
+        joystickZone.addEventListener('touchend', () => {
+            joystickActive = false;
+            joystickVector = { x: 0, y: 0 };
+            joystickKnob.style.transform = `translate(0px, 0px)`;
+        });
+
+        function updateJoystick(touch) {
+            const rect = joystickZone.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            let dx = touch.clientX - centerX;
+            let dy = touch.clientY - centerY;
+            const dist = Math.hypot(dx, dy);
+            const maxDist = 40;
+            if (dist > maxDist) {
+                dx = (dx / dist) * maxDist;
+                dy = (dy / dist) * maxDist;
+            }
+            joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            joystickVector = { x: dx / maxDist, y: dy / maxDist };
+        }
+
+        document.getElementById('btn-decoy').addEventListener('click', throwDecoy);
+        document.getElementById('btn-sprint').addEventListener('touchstart', (e) => { e.preventDefault(); player.isSprinting = true; });
+        document.getElementById('btn-sprint').addEventListener('touchend', (e) => { e.preventDefault(); player.isSprinting = false; });
+        document.getElementById('btn-crouch').addEventListener('touchstart', (e) => { e.preventDefault(); player.isSneaking = !player.isSneaking; });
+
+        function throwDecoy() {
+            if (gameState !== 'PLAYING' || player.decoysLeft <= 0) return;
+            player.decoysLeft--;
+            const throwDist = 160;
+            const targetX = player.x + Math.cos(player.angle) * throwDist;
+            const targetY = player.y + Math.sin(player.angle) * throwDist;
+
+            const clampedX = Math.max(40, Math.min(canvas.width - 40, targetX));
+            const clampedY = Math.max(40, Math.min(canvas.height - 40, targetY));
+
+            decoys.push({ x: clampedX, y: clampedY, duration: 400 });
+            addNoiseRing(clampedX, clampedY, 220);
+            audio.playDecoyThrow();
+            updateHUD();
+        }
+
+        function addNoiseRing(x, y, maxRadius) {
+            noiseRings.push({ x, y, radius: 10, maxRadius, alpha: 0.8 });
+            // Alert nearby wolves
+            wolves.forEach(w => {
+                const dist = Math.hypot(w.x - x, w.y - y);
+                if (dist <= maxRadius) {
+                    w.state = 'INVESTIGATE';
+                    w.investigateTarget = { x, y };
+                    w.stateTimer = 240; // ~4 seconds
+                    w.alertLevel = Math.max(w.alertLevel, 60);
+                }
+            });
+        }
+
+        /* --- GAME UPDATE LOOP --- */
+        function update() {
+            if (gameState !== 'PLAYING') return;
+
+            levelTime += 1 / 60;
+
+            // 1. Move Player
+            let moveX = 0;
+            let moveY = 0;
+
+            if (keys.w || keys.ArrowUp) moveY -= 1;
+            if (keys.s || keys.ArrowDown) moveY += 1;
+            if (keys.a || keys.ArrowLeft) moveX -= 1;
+            if (keys.d || keys.ArrowRight) moveX += 1;
+
+            if (joystickActive) {
+                moveX = joystickVector.x;
+                moveY = joystickVector.y;
+            }
+
+            const moveLen = Math.hypot(moveX, moveY);
+            if (moveLen > 0) {
+                let currentSpeed = player.speed;
+
+                // Stamina & Sprint logic
+                if (player.isSprinting && player.stamina > 0) {
+                    currentSpeed = player.sprintSpeed;
+                    player.stamina = Math.max(0, player.stamina - 0.6);
+                    if (Math.random() < 0.2) {
+                        addNoiseRing(player.x, player.y, 140);
+                    }
+                } else {
+                    if (player.isSneaking) currentSpeed = player.sneakSpeed;
+                    player.stamina = Math.min(player.maxStamina, player.stamina + 0.3);
+                    if (!player.isSneaking && Math.random() < 0.05) {
+                        addNoiseRing(player.x, player.y, 70);
+                    }
+                }
+
+                const dirX = moveX / (moveLen > 1 ? moveLen : 1);
+                const dirY = moveY / (moveLen > 1 ? moveLen : 1);
+
+                const nextX = player.x + dirX * currentSpeed;
+                const nextY = player.y + dirY * currentSpeed;
+
+                if (!checkObstacleCollision(nextX, player.y, player.radius)) player.x = nextX;
+                if (!checkObstacleCollision(player.x, nextY, player.radius)) player.y = nextY;
+
+                player.angle = Math.atan2(dirY, dirX);
+            } else {
+                player.stamina = Math.min(player.maxStamina, player.stamina + 0.4);
+            }
+
+            // Keep player inside canvas boundaries
+            player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x));
+            player.y = Math.max(player.radius, Math.min(canvas.height - player.radius, player.y));
+
+            // Check Bush Hiding
+            player.inBush = false;
+            bushes.forEach(b => {
+                if (Math.hypot(player.x - b.x, player.y - b.y) < b.radius) {
+                    player.inBush = true;
+                }
+            });
+
+            // 2. Rescued Lambs Follow Trail
+            let prevLeader = player;
+            player.rescuedLambs.forEach((lamb, idx) => {
+                const targetDist = 28;
+                const dx = prevLeader.x - lamb.x;
+                const dy = prevLeader.y - lamb.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist > targetDist) {
+                    lamb.x += (dx / dist) * (dist - targetDist) * 0.2;
+                    lamb.y += (dy / dist) * (dist - targetDist) * 0.2;
+                }
+                prevLeader = lamb;
+            });
+
+            // Check Lamb Rescue Collisions
+            lambs.forEach(lamb => {
+                if (!lamb.rescued && Math.hypot(player.x - lamb.x, player.y - lamb.y) < player.radius + lamb.radius + 15) {
+                    lamb.rescued = true;
+                    player.rescuedLambs.push(lamb);
+                    audio.playBaa();
+                    updateHUD();
+                }
+            });
+
+            // Check Key Collection
+            if (keyItem && !keyItem.collected && Math.hypot(player.x - keyItem.x, player.y - keyItem.y) < 30) {
+                keyItem.collected = true;
+                player.hasKey = true;
+                audio.playTone(880, 'sine', 0.2, 0.2);
+                updateHUD();
+            }
+
+            // Check Exit Gate & Victory Condition
+            if (player.hasKey &&
+                player.x > exitGate.x && player.x < exitGate.x + exitGate.width &&
+                player.y > exitGate.y && player.y < exitGate.y + exitGate.height) {
+                if (player.rescuedLambs.length === lambs.length) {
+                    triggerVictory();
+                    return;
+                }
+            }
+
+            // 3. Update Noise Rings
+            noiseRings.forEach((nr, idx) => {
+                nr.radius += 3;
+                nr.alpha -= 0.02;
+            });
+            noiseRings = noiseRings.filter(nr => nr.alpha > 0);
+
+            // 4. Update Decoys
+            decoys.forEach(d => d.duration--);
+            decoys = decoys.filter(d => d.duration > 0);
+
+            // 5. Update Wolves AI & Vision Detection
+            let globalHunted = false;
+            wolves.forEach(wolf => {
+                updateWolfAI(wolf);
+
+                // Check if Wolf sees Player
+                const canSeePlayer = checkVisionCone(wolf, player.x, player.y, player.inBush);
+                if (canSeePlayer) {
+                    wolf.alertLevel = Math.min(100, wolf.alertLevel + 4);
+                    if (wolf.alertLevel >= 70) {
+                        wolf.state = 'CHASE';
+                        wolf.investigateTarget = { x: player.x, y: player.y };
+                        globalHunted = true;
+                    }
+                } else if (wolf.state !== 'CHASE') {
+                    wolf.alertLevel = Math.max(0, wolf.alertLevel - 0.5);
+                }
+
+                if (wolf.state === 'CHASE') globalHunted = true;
+
+                // Check Wolf catching Player
+                if (Math.hypot(wolf.x - player.x, wolf.y - player.y) < wolf.radius + player.radius) {
+                    triggerGameOver();
+                    return;
+                }
+            });
+
+            // Update Stealth Status HUD Indicator
+            updateStealthIndicator(globalHunted);
+        }
+
+        /* --- WOLF AI ROUTINES --- */
+        function updateWolfAI(wolf) {
+            wolf.radius = 18;
+
+            if (wolf.state === 'PATROL') {
+                const targetPoint = wolf.path[wolf.targetPathIndex];
+                const dx = targetPoint.x - wolf.x;
+                const dy = targetPoint.y - wolf.y;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist < 5) {
+                    wolf.targetPathIndex = (wolf.targetPathIndex + 1) % wolf.path.length;
+                } else {
+                    const targetAngle = Math.atan2(dy, dx);
+                    wolf.angle = lerpAngle(wolf.angle, targetAngle, 0.08);
+                    wolf.x += Math.cos(wolf.angle) * wolf.speed;
+                    wolf.y += Math.sin(wolf.angle) * wolf.speed;
+                }
+            } else if (wolf.state === 'INVESTIGATE') {
+                if (wolf.investigateTarget) {
+                    const dx = wolf.investigateTarget.x - wolf.x;
+                    const dy = wolf.investigateTarget.y - wolf.y;
+                    const dist = Math.hypot(dx, dy);
+
+                    if (dist < 15) {
+                        wolf.stateTimer--;
+                        wolf.angle += 0.04; // Look around
+                        if (wolf.stateTimer <= 0) {
+                            wolf.state = 'PATROL';
+                            wolf.investigateTarget = null;
+                        }
+                    } else {
+                        const targetAngle = Math.atan2(dy, dx);
+                        wolf.angle = lerpAngle(wolf.angle, targetAngle, 0.1);
+                        wolf.x += Math.cos(wolf.angle) * (wolf.speed * 1.1);
+                        wolf.y += Math.sin(wolf.angle) * (wolf.speed * 1.1);
+                    }
+                }
+            } else if (wolf.state === 'CHASE') {
+                const dx = player.x - wolf.x;
+                const dy = player.y - wolf.y;
+                const targetAngle = Math.atan2(dy, dx);
+                wolf.angle = lerpAngle(wolf.angle, targetAngle, 0.15);
+                wolf.x += Math.cos(wolf.angle) * (wolf.speed * 1.45);
+                wolf.y += Math.sin(wolf.angle) * (wolf.speed * 1.45);
+
+                if (Math.random() < 0.01) audio.playGrowl();
+            }
+        }
+
+        function checkVisionCone(wolf, px, py, targetInBush) {
+            if (targetInBush && wolf.state !== 'CHASE') return false;
+
+            const dx = px - wolf.x;
+            const dy = py - wolf.y;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist > wolf.fovDist) return false;
+
+            const angleToTarget = Math.atan2(dy, dx);
+            let angleDiff = Math.abs(normalizeAngle(angleToTarget - wolf.angle));
+
+            if (angleDiff <= wolf.fovAngle / 2) {
+                // Raycast obstacle check
+                return !isRayBlocked(wolf.x, wolf.y, px, py);
+            }
+            return false;
+        }
+
+        function isRayBlocked(x1, y1, x2, y2) {
+            for (let obs of obstacles) {
+                if (lineIntersectsRect(x1, y1, x2, y2, obs.x, obs.y, obs.w, obs.h)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function lineIntersectsRect(x1, y1, x2, y2, rx, ry, rw, rh) {
+            const left = lineIntersectsLine(x1, y1, x2, y2, rx, ry, rx, ry + rh);
+            const right = lineIntersectsLine(x1, y1, x2, y2, rx + rw, ry, rx + rw, ry + rh);
+            const top = lineIntersectsLine(x1, y1, x2, y2, rx, ry, rx + rw, ry);
+            const bottom = lineIntersectsLine(x1, y1, x2, y2, rx, ry + rh, rx + rw, ry + rh);
+            return left || right || top || bottom;
+        }
+
+        function lineIntersectsLine(x1, y1, x2, y2, x3, y3, x4, y4) {
+            const uA = ((x4-x3)*(y1-y3) - (y4-y3)*(x1-x3)) / ((y4-y3)*(x2-x1) - (x4-x3)*(y2-y1));
+            const uB = ((x2-x1)*(y1-y3) - (y2-y1)*(x1-x3)) / ((y4-y3)*(x2-x1) - (x4-x3)*(y2-y1));
+            return (uA >= 0 && uA <= 1 && uB >= 0 && uB <= 1);
+        }
+
+        function checkObstacleCollision(cx, cy, r) {
+            for (let obs of obstacles) {
+                const closestX = Math.max(obs.x, Math.min(cx, obs.x + obs.w));
+                const closestY = Math.max(obs.y, Math.min(cy, obs.y + obs.h));
+                const distX = cx - closestX;
+                const distY = cy - closestY;
+                if ((distX * distX + distY * distY) < (r * r)) return true;
+            }
+            return false;
+        }
+
+        function normalizeAngle(angle) {
+            while (angle > Math.PI) angle -= Math.PI * 2;
+            while (angle < -Math.PI) angle += Math.PI * 2;
+            return angle;
+        }
+
+        function lerpAngle(a, b, step) {
+            const diff = normalizeAngle(b - a);
+            return a + diff * step;
+        }
+
+        /* --- RENDER LOOP --- */
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. Draw Field Background / Grass grid
+            ctx.fillStyle = '#1e3a1e';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Subtle Grass Tile Lines
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+            ctx.lineWidth = 1;
+            for (let x = 0; x < canvas.width; x += 80) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+            }
+            for (let y = 0; y < canvas.height; y += 80) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+            }
+
+            // 2. Draw Exit Barn Gate
+            ctx.fillStyle = player.hasKey ? '#22c55e' : '#64748b';
+            ctx.fillRect(exitGate.x, exitGate.y, exitGate.width, exitGate.height);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(exitGate.x, exitGate.y, exitGate.width, exitGate.height);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 16px Outfit';
+            ctx.fillText(player.hasKey ? 'OPEN' : 'LOCKED', exitGate.x + 4, exitGate.y + 55);
+
+            // 3. Draw Obstacles (Hay bales / Fences)
+            obstacles.forEach(obs => {
+                ctx.fillStyle = '#475569';
+                ctx.beginPath();
+                ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 6);
+                ctx.fill();
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            });
+
+            // 4. Draw Noise Rings
+            noiseRings.forEach(nr => {
+                ctx.beginPath();
+                ctx.arc(nr.x, nr.y, nr.radius, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(56, 189, 248, ${nr.alpha})`;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            });
+
+            // 5. Draw Wolf Vision Cones & Wolves
+            wolves.forEach(wolf => {
+                // Vision Cone Render
+                const fovColor = wolf.state === 'CHASE' ? 'rgba(239, 68, 68, 0.35)' :
+                                 wolf.alertLevel > 30 ? 'rgba(245, 158, 11, 0.3)' :
+                                 'rgba(74, 222, 128, 0.2)';
+
+                ctx.beginPath();
+                ctx.moveTo(wolf.x, wolf.y);
+                ctx.arc(wolf.x, wolf.y, wolf.fovDist, wolf.angle - wolf.fovAngle / 2, wolf.angle + wolf.fovAngle / 2);
+                ctx.closePath();
+                ctx.fillStyle = fovColor;
+                ctx.fill();
+                ctx.strokeStyle = fovColor.replace('0.35', '0.7').replace('0.3', '0.7').replace('0.2', '0.6');
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // Draw Wolf Body
+                ctx.save();
+                ctx.translate(wolf.x, wolf.y);
+                ctx.rotate(wolf.angle);
+
+                // Body
+                ctx.fillStyle = wolf.state === 'CHASE' ? '#991b1b' : '#334155';
+                ctx.beginPath();
+                ctx.arc(0, 0, wolf.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Ears
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath(); ctx.moveTo(4, -14); ctx.lineTo(16, -18); ctx.lineTo(10, -6); ctx.fill();
+                ctx.beginPath(); ctx.moveTo(4, 14); ctx.lineTo(16, 18); ctx.lineTo(10, 6); ctx.fill();
+
+                // Glowing Eyes
+                ctx.fillStyle = wolf.state === 'CHASE' ? '#ef4444' : '#facc15';
+                ctx.beginPath(); ctx.arc(10, -5, 3, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(10, 5, 3, 0, Math.PI * 2); ctx.fill();
+
+                ctx.restore();
+            });
+
+            // 6. Draw Decoys
+            decoys.forEach(d => {
+                ctx.fillStyle = '#f97316';
+                ctx.beginPath(); ctx.arc(d.x, d.y, 8, 0, Math.PI * 2); ctx.fill();
+                ctx.fillText('🍖', d.x - 8, d.y + 6);
+            });
+
+            // 7. Draw Key Item
+            if (keyItem && !keyItem.collected) {
+                ctx.fillStyle = '#facc15';
+                ctx.font = '24px serif';
+                ctx.fillText('🔑', keyItem.x - 12, keyItem.y + 8);
+            }
+
+            // 8. Draw Trapped / Following Lambs
+            lambs.forEach(lamb => {
+                if (!lamb.rescued) {
+                    // Cage
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.lineWidth = 3;
+                    ctx.strokeRect(lamb.x - 18, lamb.y - 18, 36, 36);
+                }
+                // Lamb Body
+                ctx.fillStyle = '#f8fafc';
+                ctx.beginPath(); ctx.arc(lamb.x, lamb.y, lamb.radius, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#000';
+                ctx.beginPath(); ctx.arc(lamb.x + 4, lamb.y - 3, 2, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(lamb.x + 4, lamb.y + 3, 2, 0, Math.PI * 2); ctx.fill();
+            });
+
+            // 9. Draw Player Sheep
+            ctx.save();
+            ctx.translate(player.x, player.y);
+            ctx.rotate(player.angle);
+
+            // Fluffy Wool Body
+            ctx.fillStyle = player.inBush ? 'rgba(255, 255, 255, 0.4)' : '#ffffff';
+            ctx.beginPath(); ctx.arc(0, 0, player.radius, 0, Math.PI * 2); ctx.fill();
+
+            // Sheep Head
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath(); ctx.ellipse(8, 0, 8, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+            // Cute Eyes
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(10, -2, 2, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(10, 2, 2, 0, Math.PI * 2); ctx.fill();
+
+            ctx.restore();
+
+            // 10. Draw Bushes (Top layer for hiding effect)
+            bushes.forEach(b => {
+                ctx.fillStyle = 'rgba(34, 197, 94, 0.65)';
+                ctx.beginPath(); ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = 'rgba(22, 101, 52, 0.8)';
+                ctx.lineWidth = 4;
+                ctx.stroke();
+            });
+
+            // Request Next Frame
+            requestAnimationFrame(() => {
+                update();
+                render();
+            });
+        }
+
+        /* --- UI & LEVEL CONTROLLER --- */
+        function setupLevelGrid() {
+            const grid = document.getElementById('level-select-grid');
+            grid.innerHTML = '';
+            LEVELS.forEach((lvl, idx) => {
+                const card = document.createElement('div');
+                card.className = `level-card ${idx === currentLevelIndex ? 'active' : ''}`;
+                card.innerHTML = `
+                    <div style="font-weight: bold; font-size: 1.1rem;">關卡 ${idx + 1}</div>
+                    <div class="stars">⭐⭐⭐</div>
+                `;
+                card.onclick = () => {
+                    initLevel(idx);
+                    document.querySelectorAll('.level-card').forEach(c => c.classList.remove('active'));
+                    card.classList.add('active');
+                };
+                grid.appendChild(card);
+            });
+        }
+
+        function updateHUD() {
+            document.getElementById('lamb-count').innerText = `${player.rescuedLambs.length} / ${lambs.length}`;
+            document.getElementById('key-count').innerText = `${player.hasKey ? 1 : 0} / 1`;
+            document.getElementById('decoy-count').innerText = player.decoysLeft;
+            document.getElementById('stamina-bar').style.width = `${(player.stamina / player.maxStamina) * 100}%`;
+        }
+
+        function updateStealthIndicator(isHunted) {
+            const ind = document.getElementById('stealth-indicator');
+            const icon = document.getElementById('status-icon');
+            const text = document.getElementById('status-text');
+
+            if (isHunted) {
+                ind.className = 'status-hunted';
+                icon.innerText = '⚠️';
+                text.innerText = '野狼追捕中！';
+            } else if (player.inBush) {
+                ind.className = 'status-hidden';
+                icon.innerText = '🌿';
+                text.innerText = '完全隱蔽';
+            } else {
+                ind.className = 'status-exposed';
+                icon.innerText = '👀';
+                text.innerText = '暴露視線中';
+            }
+        }
+
+        function startGame() {
+            audio.init();
+            gameState = 'PLAYING';
+            hideAllOverlays();
+        }
+
+        function togglePause() {
+            if (gameState === 'PLAYING') {
+                gameState = 'PAUSED';
+                document.getElementById('pause-overlay').classList.remove('hidden');
+            } else if (gameState === 'PAUSED') {
+                gameState = 'PLAYING';
+                document.getElementById('pause-overlay').classList.add('hidden');
+            }
+        }
+
+        function triggerVictory() {
+            gameState = 'VICTORY';
+            audio.playVictory();
+            document.getElementById('victory-time').innerText = formatTime(levelTime);
+            document.getElementById('victory-lambs').innerText = `${player.rescuedLambs.length}/${lambs.length}`;
+            document.getElementById('victory-overlay').classList.remove('hidden');
+        }
+
+        function triggerGameOver() {
+            gameState = 'GAMEOVER';
+            audio.playCaught();
+            document.getElementById('gameover-overlay').classList.remove('hidden');
+        }
+
+        function hideAllOverlays() {
+            document.querySelectorAll('.overlay').forEach(el => el.classList.add('hidden'));
+        }
+
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        /* --- EVENT BINDINGS --- */
+        document.getElementById('start-btn').onclick = () => { initLevel(currentLevelIndex); startGame(); };
+        document.getElementById('resume-btn').onclick = () => togglePause();
+        document.getElementById('restart-btn').onclick = () => { initLevel(currentLevelIndex); startGame(); };
+        document.getElementById('menu-return-btn').onclick = () => { gameState = 'MENU'; hideAllOverlays(); document.getElementById('menu-overlay').classList.remove('hidden'); };
+        document.getElementById('how-to-btn').onclick = () => { document.getElementById('howto-overlay').classList.remove('hidden'); };
+        document.getElementById('howto-back-btn').onclick = () => { document.getElementById('howto-overlay').classList.add('hidden'); };
+        document.getElementById('next-level-btn').onclick = () => {
+            const nextIdx = (currentLevelIndex + 1) % LEVELS.length;
+            initLevel(nextIdx);
+            startGame();
+        };
+        document.getElementById('retry-victory-btn').onclick = () => { initLevel(currentLevelIndex); startGame(); };
+        document.getElementById('menu-victory-btn').onclick = () => { gameState = 'MENU'; hideAllOverlays(); document.getElementById('menu-overlay').classList.remove('hidden'); };
+        document.getElementById('retry-gameover-btn').onclick = () => { initLevel(currentLevelIndex); startGame(); };
+        document.getElementById('menu-gameover-btn').onclick = () => { gameState = 'MENU'; hideAllOverlays(); document.getElementById('menu-overlay').classList.remove('hidden'); };
+
+        document.getElementById('audio-toggle').onclick = () => {
+            audio.muted = !audio.muted;
+            document.getElementById('audio-toggle').innerText = audio.muted ? '🔇' : '🔊';
+        };
+
+        // Initialize setup
+        setupLevelGrid();
+        initLevel(0);
+        render();
+    </script>
+</body>
+</html>
